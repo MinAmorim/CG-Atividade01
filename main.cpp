@@ -1,57 +1,96 @@
-#include "color.h"
-#include "vec3.h"
-#include "ray.h"
+#include <fstream>
+#include <string>
 #include <iostream>
 
-bool hit_sphere(const point3& center, double radius, const ray& r) {
+#include "color.h"
+#include "ray.h"
+#include "vec3.h"
+
+double hit_sphere(const point3& center, double radius, const ray& r) {
     vec3 oc = r.origin() - center;
     auto a = dot(r.direction(), r.direction());
     auto b = 2.0 * dot(oc, r.direction());
     auto c = dot(oc, oc) - radius*radius;
     auto discriminant = b*b - 4*a*c;
-    return (discriminant >= 0);
+
+    if (discriminant < 0) {
+        return -1.0;
+    } else {
+        return (-b - sqrt(discriminant)) / (2.0*a);
+    }
+}
+
+vec3 reflect(const vec3& v, const vec3& n) {
+    return v - 2 * dot(v,n) * n;
+}
+
+color ray_color(const ray& r, const point3& centro, double rEsfera) {
+    auto t = hit_sphere(centro, rEsfera, r);
+
+    if (t <= 0.0) return color(0.5, 0.5, 0.5);
+
+    point3 PI = r.at(t);
+
+    vec3 n = unit_vector(PI - centro);
+
+    point3 light_pos(0, 5, 0);
+    color I_F(0.7, 0.7, 0.7);
+
+    vec3 l = unit_vector(light_pos - PI);
+
+    
+    vec3 v = unit_vector(-r.direction());
+
+    vec3 rfl = reflect(-l, n);
+
+    color K_d(1.0, 0.0, 0.0);
+    color K_s(1.0, 1.0, 1.0);
+
+    int m = 50;
+
+    double diff = std::max(0.0, dot(l, n));
+    double spec = pow(std::max(0.0, dot(v, rfl)), m);
+
+    color I_d = I_F * K_d * diff;
+    color I_e = I_F * K_s * spec;
+
+    return I_d + I_e;
 }
 
 int main() {
-    double wJanela = 2.0;
-    double hJanela = 2.0;
-    double dJanela = 1.0;
+    auto wJanela = 10.0;
+    auto hJanela = 10.0;
+    auto dJanela = 5.0;
 
-    point3 olho(0, 0, 0);
+    auto zoio = point3(0, 0, 0);
 
-    
-    double rEsfera = 0.5;
-    point3 centroEsfera(0, 0, -(dJanela + rEsfera + 0.5));
-    color esfColor(1, 0, 0);
-
-    
-    color bgColor(100.0/255.0, 100.0/255.0, 100.0/255.0);
-
-    
     int nCol = 512;
     int nLin = 512;
 
-    double Dx = wJanela / nCol;
-    double Dy = hJanela / nLin;
-
+    auto Dx = wJanela / nCol;
+    auto Dy = hJanela / nLin;
     
     std::cout << "P3\n" << nCol << ' ' << nLin << "\n255\n";
 
-    for (int l = 0; l < nLin; l++) {
-        for (int c = 0; c < nCol; c++) {
-            double x = -wJanela/2.0 + Dx/2.0 + c*Dx;
-            double y =  hJanela/2.0 - Dy/2.0 - l*Dy;
-            point3 pontoJanela(x, y, -dJanela);
+    double rEsfera = 3.0;
+    point3 centroEsfera = point3(0, 0, -9.0); 
 
-            ray r(olho, pontoJanela - olho);
-            color pixel_color;
+    for (int l = 0; l < nLin; ++l) {
+        std::clog << "\rLinhas restantes: " << (nLin - l) << ' ' << std::flush;
+        for (int c = 0; c < nCol; ++c) {
+            auto x = -wJanela / 2.0 + Dx / 2.0 + c * Dx;
+            auto y =  hJanela / 2.0 - Dy / 2.0 - l * Dy;
+            
+            auto ponto_na_janela = point3(x, y, -dJanela);
 
-            if (hit_sphere(centroEsfera, rEsfera, r))
-                pixel_color = esfColor;
-            else
-                pixel_color = bgColor;
+            auto ray_direction = ponto_na_janela - zoio;
 
+            ray r(zoio, ray_direction);
+            
+            color pixel_color = ray_color(r, centroEsfera, rEsfera);
             write_color(std::cout, pixel_color);
         }
     }
+
+    std::clog << "\rConcluído.                  \n";
 }
